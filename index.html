@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Blast Incident Dashboard - Nepal</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 10px;
+      background: #f9f9f9;
+    }
+    header {
+      background: #222;
+      color: #fff;
+      padding: 10px;
+      text-align: center;
+    }
+    .dashboard {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 10px;
+      padding: 10px;
+    }
+    #map {
+      height: 50vh; /* 50% of viewport height */
+      width: 100%; /* Full width */
+      max-width: 800px; /* Limit on large screens */
+      border-radius: 10px;
+    }
+    #chart {
+      width: 100%;
+      max-width: 400px; /* Limit chart size */
+      background: #fff;
+      padding: 10px;
+      border-radius: 10px;
+    }
+    .table-container {
+      width: 100%;
+      overflow-x: auto; /* Scrollable table on small screens */
+      padding: 10px;
+    }
+    #summary {
+      padding: 10px;
+      background: #e9e9e9;
+      margin-bottom: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 6px;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+    th {
+      background: #eee;
+    }
+    /* Mobile adjustments */
+    @media (max-width: 600px) {
+      .dashboard {
+        grid-template-columns: 1fr; /* Stack map and chart */
+      }
+      #map, #chart {
+        max-width: 100%; /* Full width on mobile */
+      }
+      header h1 {
+        font-size: 1.2rem; /* Smaller title */
+      }
+      th, td {
+        font-size: 0.8rem; /* Smaller table text */
+      }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>GENZ Blast Incident Dashboard – Nepal (Demo)</h1>
+</header>
+
+<div class="dashboard">
+  <!-- Map -->
+  <div id="map"></div>
+
+  <!-- Chart -->
+  <div>
+    <canvas id="incidentChart"></canvas>
+  </div>
+</div>
+
+<!-- Incident Table -->
+<div style="padding: 10px;">
+  <h2>Incident Details</h2>
+  <div id="summary">Total Incidents: <span id="totalIncidents">0</span> | Total Casualties: <span id="totalCasualties">0</span></div>
+  
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th><th>Location</th><th>Building</th><th>Blast</th><th>Damage</th><th>Casualties</th>
+      </tr>
+    </thead>
+    <tbody id="incidentTable"></tbody>
+  </table>
+</div>
+
+<script>
+// Demo Data
+const incidents = [
+    {
+        date: "2025-09-08",
+        location: "Kathmandu",
+        lat: 27.6894,
+        lng: 85.3371,
+        building: "parliament building",
+        blast: "Fire,breach",
+        damage: "Major",
+        casualties: 19
+    },
+    {
+        date: "2025-09-08",
+        location: "Kathmandu",
+        lat: 27.7036,
+        lng: 85.3230,
+        building: "prime minister's office",
+        blast: "Fire,looting",
+        damage: "Major",
+        casualties: 10
+    },
+    {
+        date: "2025-09-10",
+        location: "Kathmandu",
+        lat: 27.7090,
+        lng: 85.3340,
+        building: "hilton kathmandu hotel",
+        blast: "Fire",
+        damage: "Major",
+        casualties: 0
+    },
+    {
+        date: "2025-09-09",
+        location: "Kathmandu",
+        lat: 27.7172,
+        lng: 85.3240,
+        building: "supreme court building",
+        blast: "Fire,vandalism",
+        damage: "Major",
+        casualties: 5
+    },
+    {
+        date: "2025-09-09",
+        location: "Kathmandu",
+        lat: 27.7000,
+        lng: 85.3200,
+        building: "marwari sewa samiti tower",
+        blast: "Fire,looting",
+        damage: "Major",
+        casualties: 2
+    },
+    {
+        date: "2025-09-08",
+        location: "Kathmandu",
+        lat: 27.7172,
+        lng: 85.3240,
+        building: "various government offices & politicians' homes",
+        blast: "Fire,looting",
+        damage: "Major",
+        casualties: 20
+    },
+    {
+        date: "2025-09-09",
+        location: "Pokhara",
+        lat: 28.2398,
+        lng: 83.9783,
+        building: "pokhara metropolitan ward offices",
+        blast: "Fire",
+        damage: "Major",
+        casualties: 3
+    },
+    {
+        date: "2025-09-10",
+        location: "Pokhara",
+        lat: 28.2400,
+        lng: 83.9800,
+        building: "pokhara municipal vehicles & offices",
+        blast: "Fire",
+        damage: "Moderate",
+        casualties: 1
+    },
+    {
+        date: "2025-09-09",
+        location: "Biratnagar",
+        lat: 26.4525,
+        lng: 87.2703,
+        building: "biratnagar municipal building",
+        blast: "Fire,demolition",
+        damage: "Major",
+        casualties: 4
+    },
+    {
+        date: "2025-09-09",
+        location: "Biratnagar",
+        lat: 26.4525,
+        lng: 87.2703,
+        building: "biratnagar ward offices",
+        blast: "Fire",
+        damage: "Major",
+        casualties: 2
+    },
+    {
+        date: "2025-09-09",
+        location: "Bharatpur",
+        lat: 27.6833,
+        lng: 84.4333,
+        building: "bharatpur metropolitan offices",
+        blast: "Fire,looting",
+        damage: "Major",
+        casualties: 3
+    },
+    {
+        date: "2025-09-10",
+        location: "Birgunj",
+        lat: 27.0104,
+        lng: 84.8753,
+        building: "birgunj ward/municipal buildings",
+        blast: "Fire,vandalism",
+        damage: "Major",
+        casualties: 2
+    },
+    {
+        date: "2025-09-09",
+        location: "Janakpur",
+        lat: 26.7288,
+        lng: 85.9254,
+        building: "janakpur local government offices",
+        blast: "Fire",
+        damage: "Moderate",
+        casualties: 1
+    },
+    {
+        date: "2025-09-09",
+        location: "Itahari",
+        lat: 26.6333,
+        lng: 87.2667,
+        building: "itahari municipal offices",
+        blast: "Looting,fire",
+        damage: "Moderate",
+        casualties: 1
+    },
+    {
+        date: "2025-09-10",
+        location: "Dhangadhi",
+        lat: 28.7014,
+        lng: 80.5898,
+        building: "dhangadhi ward offices",
+        blast: "Fire",
+        damage: "Major",
+        casualties: 2
+    },
+    {
+        date: "2025-09-09",
+        location: "Damak, Birtamod, Butwal",
+        lat: "Various",
+        lng: "Various",
+        building: "local ward offices & businesses",
+        blast: "Fire,looting",
+        damage: "Moderate",
+        casualties: 5
+    }, {
+        date: "2025-09-09",
+        location: "Kathmandu",
+        lat: 27.7200,
+        lng: 85.3300,
+        building: "prime minister's residence (baluwatar)",
+        blast: "Arson,looting",
+        damage: "Major",
+        casualties: 0
+    },
+    {
+        date: "2025-09-08",
+        location: "Kathmandu",
+        lat: 27.7100,
+        lng: 85.3400,
+        building: "sher bahadur deuba's house",
+        blast: "Arson",
+        damage: "Major",
+        casualties: 1
+    },
+    {
+        date: "2025-09-10",
+        location: "Kathmandu",
+        lat: 27.7000,
+        lng: 85.3200,
+        building: "bhat-bhateni supermarket (kathmandu outlet)",
+        blast: "Looting,vandalism",
+        damage: "Moderate",
+        casualties: 0
+    },
+    {
+        date: "2025-09-10",
+        location: "Pokhara",
+        lat: 28.2300,
+        lng: 83.9900,
+        building: "bhat-bhateni supermarket (pokhara outlet)",
+        blast: "Looting",
+        damage: "Moderate",
+        casualties: 0
+    },
+    {
+        date: "2025-09-09",
+        location: "Kathmandu",
+        lat: 27.7100,
+        lng: 85.3300,
+        building: "himalayan bank branch (battisputali)",
+        blast: "Looting",
+        damage: "Moderate",
+        casualties: 0
+    },
+    {
+        date: "2025-09-09",
+        location: "Various (Nationwide)",
+        lat: "Various",
+        lng: "Various",
+        building: "bhat-bhateni supermarkets (21 outlets aggregate)",
+        blast: "Looting,arson",
+        damage: "Moderate",
+        casualties: 2
+    },
+    {
+        date: "2025-09-09",
+        location: "Kathmandu",
+        lat: 27.7200,
+        lng: 85.3500,
+        building: "telecom offices (ntc/nta branches)",
+        blast: "Looting",
+        damage: "Minor",
+        casualties: 0
+    },
+    {
+        date: "2025-09-10",
+        location: "Kathmandu",
+        lat: 27.7000,
+        lng: 85.3100,
+        building: "kp sharma oli's private residence (balkot)",
+        blast: "Arson",
+        damage: "Major",
+        casualties: 0
+    }
+
+];
+document.addEventListener('DOMContentLoaded', function() {
+  console.log('DOM loaded, incidents count:', incidents.length); // Debug log
+  try{
+
+  
+  
+// ========== Map ==========
+const map = L.map('map').setView([27.7, 85.3], 7); // Nepal centered
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+incidents.forEach(inc => {if (typeof inc.lat === 'number' && typeof inc.lng === 'number') {
+  L.marker([inc.lat, inc.lng]).addTo(map)
+    .bindPopup(`<b>${inc.location}</b><br>${inc.date}<br>${inc.building}<br>Casualties: ${inc.casualties}`);
+  }
+});
+console.log('Map rendered'); // Debug
+  } catch (error) {
+    console.error('Map error:', error);
+  }
+try{
+// ========== Chart ==========
+const ctx = document.getElementById('incidentChart');
+   const colorMap = {
+      "Fire,breach": "#ff4500",      // OrangeRed
+      "Fire,looting": "#ff6347",     // Tomato
+      "Fire": "#ffa500",             // Orange
+      "Fire,vandalism": "#dc143c",   // Crimson
+      "Fire,demolition": "#b22222",  // Firebrick
+      "Looting,fire": "#8b0000"      // DarkRed
+    };
+
+
+// Prepare data
+const blastTypes = {};
+incidents.forEach(inc => {
+  blastTypes[inc.blast] = (blastTypes[inc.blast] || 0) + 1;
+});
+new Chart(ctx, {
+  type: 'pie',
+  data: {
+    labels: Object.keys(blastTypes),
+    datasets: [{
+      data: Object.values(blastTypes),
+      backgroundColor: Object.keys(blastTypes).map(type => colorMap[type] || "gray")
+    }]
+  },
+  options: { responsive: true ,
+     plugins: {
+          title: {
+            display: true,
+            text: 'Blast Types Distribution'
+          },
+          legend: {
+            position: 'bottom'
+          }
+        }
+      }
+    });
+    console.log('Chart rendered:', blastTypes); // Debug
+  } catch (error) {
+    console.error('Chart error:', error);
+  }
+
+  // ========== Table ==========
+  try {
+  
+
+// ========== Table ==========
+const tableBody = document.getElementById("incidentTable");
+let totalCas = 0;
+incidents.forEach(inc => {
+  const row = `<tr>
+    <td>${inc.date}</td>
+    <td>${inc.location}</td>
+    <td>${inc.building}</td>
+    <td>${inc.blast}</td>
+    <td>${inc.damage}</td>
+    <td>${inc.casualties}</td>
+  </tr>`;
+  tableBody.innerHTML += row;
+  totalCas += inc.casualties;
+});
+ document.getElementById('totalIncidents').textContent = incidents.length;
+    document.getElementById('totalCasualties').textContent = totalCas;
+    console.log('Table populated'); // Debug
+  } catch (error) {
+    console.error('Table error:', error);
+  }
+});
+</script>
+</body>
+</html>
